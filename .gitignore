@@ -1,0 +1,37 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.eggs/
+.venv/
+venv/
+
+# Generated media, caches, and workspace artifacts
+output/
+output_demo/
+temp*/
+_temp_render/
+_vo_cache/
+thumbs/
+vo_*/
+.baocut-out/
+*.mp4
+*.mov
+*.MKV
+*.wav
+*.mp3
+*.jpg
+*.jpeg
+*.png
+!docs/assets/*.png
+!docs/assets/*.jpg
+
+# Local project state & credentials
+.env
+roadmap.local.json
+episodes.local.json
+DevToolsActivePort
+*.cookies.json

@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cinevlog-agent"
+version = "0.1.0"
+description = "AI-Driven Cinematic Vlog Editing Engine & Agent Skill: CV Stabilization, Kinetic Magazine Typography, VO-Synced Beat Editing, Multi-Backend TTS/ASR/Music Models, and Web Storyboard Studio."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+keywords = ["video-editing", "vlog", "ai-agent", "skill", "ffmpeg", "opencv", "qwen3-tts", "whisper", "beat-sync"]
+dependencies = [
+    "numpy>=1.24.0",
+    "opencv-python>=4.8.0",
+    "Pillow>=10.0.0",
+]
+
+[project.optional-dependencies]
+tts-edge = ["edge-tts>=6.1.9"]
+asr-whisper = ["openai-whisper>=20231117"]
+asr-funasr = ["funasr>=1.0.0", "modelscope>=1.11.0", "torchaudio>=2.0.0"]
+publish = ["playwright>=1.40.0"]
+dev = ["pytest>=7.4.0"]
+all = [
+    "edge-tts>=6.1.9",
+    "playwright>=1.40.0",
+    "pytest>=7.4.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/fulln/cinevlog-agent"
+Repository = "https://github.com/fulln/cinevlog-agent"
+Issues = "https://github.com/fulln/cinevlog-agent/issues"
+
+[project.scripts]
+cinevlog = "cinevlog.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["cinevlog*"]
+
+[tool.setuptools.package-data]
+"cinevlog.studio" = ["*.html"]

@@ -1,0 +1,16 @@
+# Core video, CV stabilization, kinetic typography & procedural BGM dependencies
+numpy>=1.24.0
+opencv-python>=4.8.0
+Pillow>=10.0.0
+
+# Optional lightweight cloud-free TTS fallback (no GPU required)
+# edge-tts>=6.1.9
+
+# Optional local ASR backends (choose one if not using BaoCut CLI)
+# openai-whisper>=20231117
+# funasr>=1.0.0
+# modelscope>=1.11.0
+# torchaudio>=2.0.0
+
+# Optional browser automation for Bilibili publishing
+# playwright>=1.40.0

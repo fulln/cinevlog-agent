@@ -1,0 +1,88 @@
+{
+  "title": "Sample Travel Vlog Episode 01",
+  "geo_prefix": "COASTAL WALK 22.5°N",
+  "bpm": 120.0,
+  "bgm_style": "tropical_120bpm",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "stabilize": true,
+  "vo_breathing_sec": 0.75,
+  "tts": {
+    "backend": "auto",
+    "model": "qwen3-tts-1.7b-customvoice@audio-cpp-q8",
+    "voice": "Ryan",
+    "language": "zh",
+    "instructions": "像平时跟好朋友随口聊天分享一样，松弛、自然、口语化，不要播音腔，语速轻快自然",
+    "_comment_switch_guide": "本地默认: backend='baocut' + model='qwen3-tts-1.7b-customvoice@audio-cpp-q8' (或克隆音色 model='qwen3-tts-1.7b-base@audio-cpp-q8', voice='library:voc_xxx') | 切换免Key云端: backend='edge-tts', voice='zh-CN-YunxiNeural' | 切换商业云API: backend='openai', model='gpt-4o-mini-tts' (或硅基流动 'FunAudioLLM/CosyVoice2-0.5B'), voice='alloy' 并在 .env 中填 OPENAI_BASE_URL 与 OPENAI_API_KEY"
+  },
+  "vo_blocks": [
+    {
+      "id": "vo_01",
+      "text": "清晨第一缕阳光洒在海面上，沿着海岸线慢慢散步，海风吹过来特别舒服。"
+    },
+    {
+      "id": "vo_02",
+      "text": "午饭找了一家街角小店，热气腾腾的招牌汤面配上新鲜香料，一口下去太满足了！"
+    }
+  ],
+  "shots": [
+    {
+      "cid": "CLIP_001",
+      "video": "footage/clip_001.mp4",
+      "start": 0.0,
+      "dur": 1.0,
+      "tag": "HIGHLIGHT · 山海序章",
+      "sub": "山海漫游记 · 海岸线五日旅行开启",
+      "en": "COASTAL ODYSSEY · A TROPICAL JOURNEY BEGINS",
+      "chap": ["山海漫游 · 序章", "Coastal Odyssey · Episode 01", "EPISODE 01 // DEPARTURE"],
+      "flash": true,
+      "punch": true,
+      "speed": 1.0
+    },
+    {
+      "cid": "CLIP_001",
+      "video": "footage/clip_001.mp4",
+      "start": 2.0,
+      "dur": 3.0,
+      "vo": "vo_01",
+      "vo_group": "g1",
+      "tag": "08:30 AM · 晨光海岸",
+      "sub": "清晨第一缕阳光洒在海面，沿着海岸线慢慢散步",
+      "en": "First morning light shimmering across the quiet coastline.",
+      "chap": ["清晨的海风", "Morning Breeze by the Coast", "CHAPTER 01 // MORNING"],
+      "flash": true,
+      "punch": false,
+      "speed": 1.0
+    },
+    {
+      "cid": "CLIP_002",
+      "video": "footage/clip_002.mp4",
+      "start": 1.5,
+      "dur": 3.0,
+      "vo_group": "g1",
+      "tag": "08:45 AM · 棕榈步道",
+      "sub": "迎着海风穿过棕榈树影，度假感一下子就拉满了",
+      "en": "Strolling under palm shadows as the ocean breeze rolls in.",
+      "chap": null,
+      "flash": false,
+      "punch": true,
+      "speed": 1.0
+    },
+    {
+      "cid": "CLIP_003",
+      "video": "footage/clip_003.mp4",
+      "start": 0.0,
+      "dur": 4.5,
+      "vo": "vo_02",
+      "vo_group": "g2",
+      "tag": "12:30 PM · 街角面馆",
+      "sub": "热气腾腾的招牌汤面配上新鲜香料，一口下去太满足了",
+      "en": "Steaming signature noodle soup topped with fresh local herbs.",
+      "chap": ["街角风味", "Local Flavors Around the Corner", "CHAPTER 02 // TASTE"],
+      "flash": true,
+      "punch": true,
+      "speed": 1.0
+    }
+  ]
+}

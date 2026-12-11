@@ -1,0 +1,91 @@
+"""
+Unified Music / BGM generation interface:
+1. 'procedural' (Default, MIT license, commercial-safe): Pure-NumPy beat-accurate BGM synthesizer
+   - 'tropical_120bpm': 120 BPM Tropical House with sidechain pump
+   - 'lofi_96bpm': 96 BPM Warm Rhodes Lo-Fi Chill
+2. 'baocut-yue2': Local YuE2 3B generative music model via BaoCut CLI (CC-BY-NC-4.0 non-commercial)
+"""
+
+import json
+import os
+import subprocess
+from typing import Any, Dict
+
+from ..bgm import generate_lofi_vlog_bgm, generate_upbeat_tropical_house_bgm
+from .registry import resolve_baocut_bin
+
+
+def generate_music_track(
+    out_wav: str,
+    duration_sec: float = 90.0,
+    backend: str = "procedural",
+    style: str = "tropical_120bpm",
+    prompt: str = "upbeat tropical travel vlog instrumental, warm marimba, crisp drums, 120 bpm",
+) -> Dict[str, Any]:
+    """
+    Generate a background music WAV track of the requested duration.
+    """
+    out_abs = os.path.abspath(out_wav)
+    os.makedirs(os.path.dirname(out_abs) or ".", exist_ok=True)
+    chosen = backend.lower().strip()
+
+    if chosen == "procedural":
+        if "lofi" in style.lower() or "96" in style.lower() or "chill" in style.lower():
+            generate_lofi_vlog_bgm(out_abs, duration_sec=duration_sec)
+            bpm = 96.0
+        else:
+            generate_upbeat_tropical_house_bgm(out_abs, duration_sec=duration_sec)
+            bpm = 120.0
+        return {
+            "wav": out_abs,
+            "duration": duration_sec,
+            "bpm": bpm,
+            "backend": "procedural",
+            "license": "MIT (Commercial-Safe)",
+        }
+
+    if chosen in ("baocut-yue2", "yue2", "baocut"):
+        baocut_bin = resolve_baocut_bin()
+        if not baocut_bin:
+            raise RuntimeError("BaoCut CLI not found for YuE2-3B music generation.")
+
+        print(
+            "[Notice] YuE2-3B weights are licensed under CC-BY-NC-4.0 (Non-Commercial). "
+            "Use `--bgm-backend procedural` for commercial videos."
+        )
+        work_dir = os.path.dirname(out_abs) or "."
+        out_name = os.path.basename(out_abs)
+        cmd = [
+            baocut_bin, "music", prompt,
+            "--model", "yue2-3b@audio-cpp-q8",
+            "--duration", str(int(round(duration_sec))),
+            "--json",
+        ]
+        use_shell = os.name == "nt" and baocut_bin.lower().endswith(".cmd")
+        res = subprocess.run(cmd, cwd=work_dir, capture_output=True, text=True, encoding="utf-8", shell=use_shell)
+        if res.returncode != 0:
+            raise RuntimeError(f"BaoCut YuE2 failed: {res.stderr or res.stdout}")
+
+        lines = [l.strip() for l in res.stdout.splitlines() if l.strip().startswith("{")]
+        data = json.loads(lines[-1])
+        outputs = (
+            data.get("result", {}).get("outputs", [])
+            or data.get("result", {}).get("job", {}).get("outputs", [])
+        )
+        art_id = outputs[0]["artifactId"]
+        subprocess.run(
+            [baocut_bin, "artifacts", "save", "--artifact-id", art_id, "--path", out_name, "--overwrite", "--json"],
+            cwd=work_dir,
+            capture_output=True,
+            shell=use_shell,
+            check=True,
+        )
+        return {
+            "wav": out_abs,
+            "duration": duration_sec,
+            "bpm": 120.0,
+            "backend": "baocut-yue2",
+            "license": "CC-BY-NC-4.0 (Non-Commercial)",
+        }
+
+    raise ValueError(f"Unknown music backend: {backend}")

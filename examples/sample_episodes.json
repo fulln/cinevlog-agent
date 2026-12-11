@@ -1,0 +1,12 @@
+{
+  "episodes": [
+    {
+      "id": "Day1",
+      "video": "./output/Day1_Vlog_Stabilized.mp4",
+      "cover": "./output/Day1_Cover_Magazine.jpg",
+      "title": "海岸漫游Day1：清晨海风与街角宝藏小店｜4K旅行Vlog",
+      "tags": ["旅行Vlog", "海岛度假", "城市漫游", "美食探店", "AI剪辑"],
+      "desc": "海岸线旅行 Day 1，用 4K 镜头记录清晨的海浪与街角热气腾腾的地道美食。\n\n⏱️ 时间轴 / Chapters：\n00:00 片头高光引子\n00:02 清晨海岸漫步\n00:09 街角宝藏面馆打卡"
+    }
+  ]
+}
