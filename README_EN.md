@@ -1,9 +1,13 @@
 # CineVlog-Agent 🎬
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-f59e0b.svg)](./LICENSE)
+[![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-3776AB.svg)](https://www.python.org/)
+[![LINUX DO](https://img.shields.io/badge/Community-LINUX%20DO-ffb000.svg?labelColor=1e293b)](https://linux.do/)
+
 > **Got a folder full of raw travel or daily video clips you haven't edited yet? Let CineVlog turn them into a finished Vlog automatically.**  
 > Auto-picks steady highlights · Video stabilization · Bilingual editorial subtitles · Natural voiceover · Beat-locked BGM · Magazine covers
 
-[中文说明 (README.md)](./README.md) · [Model Downloads & Licenses (MODELS.md)](./MODELS.md) · [AI Agent Skill (SKILL.md)](./SKILL.md)
+[中文说明 (README.md)](./README.md) · [Model Downloads & Licenses (MODELS.md)](./MODELS.md) · [AI Agent Skill (SKILL.md)](./SKILL.md) · [LINUX DO Community](https://linux.do/)
 
 ---
 
@@ -97,6 +101,7 @@ Run `cinevlog models` anytime to inspect detected local backends and switching h
 
 ---
 
-## 📜 License
+## 📜 License & Acknowledgments
 
-MIT License ([LICENSE](./LICENSE)). Third-party external AI model weights follow their upstream licenses ([MODELS.md](./MODELS.md)).
+- MIT License ([LICENSE](./LICENSE)). Third-party external AI model weights follow their upstream licenses ([MODELS.md](./MODELS.md)).
+- Proudly acknowledges and supports the **[LINUX DO](https://linux.do/)** open-source developer community for fostering open technical sharing and collaboration.

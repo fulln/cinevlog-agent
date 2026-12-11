@@ -1,9 +1,13 @@
 # CineVlog-Agent 🎬
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-f59e0b.svg)](./LICENSE)
+[![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-3776AB.svg)](https://www.python.org/)
+[![LINUX DO](https://img.shields.io/badge/认可社区-LINUX%20DO-ffb000.svg?labelColor=1e293b)](https://linux.do/)
+
 > **拍了一堆旅行/日常视频懒得剪？交给它自动出片。**  
 > 自动挑出不抖的好镜头 · 画面防抖 · 电影感双语字幕 · 自然口语旁白 · 鼓点卡点配乐 · 自动做封面
 
-[English README](./README_EN.md) · [详细模型清单与商用协议 (MODELS.md)](./MODELS.md) · [AI 助手技能文件 (SKILL.md)](./SKILL.md)
+[English README](./README_EN.md) · [详细模型清单与商用协议 (MODELS.md)](./MODELS.md) · [AI 助手技能文件 (SKILL.md)](./SKILL.md) · [LINUX DO 社区](https://linux.do/)
 
 ---
 
@@ -228,4 +232,5 @@ cinevlog-agent/
 ## 📜 开源协议与致谢
 
 - 本项目代码与内置纯代码音乐合成器采用 **[MIT License](./LICENSE)** 开源，个人与商业用途均可免费使用。
+- **社区认可与致谢**：本项目认可并支持 **[LINUX DO](https://linux.do/)** 社区（*真诚、友善、团结、专业，共建你我引以为荣之社区*）的开源分享精神，感谢社区与各位佬友为开发者提供技术交流、经验分享与开源项目展示的平台。
 - 旅行 Vlog 叙事节奏与 FunASR/Whisper 素材分析部分思路参考了 [@znyupup (nyx研究所)](https://github.com/znyupup) 的开源分享，特此致谢。
