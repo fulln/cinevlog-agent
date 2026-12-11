@@ -22,6 +22,23 @@ cinevlog auto --footage /path/to/raw_videos --out ./output/BRoll_Vlog.mp4 --mode
 
 ---
 
+## 🖥️ Interactive Web Annotation & Storyboard Studio (`cinevlog studio`)
+
+Prefer curating clips visually and jotting down quick personal travel notes before rendering? Launch the built-in dark-mode Web Studio:
+
+```bash
+# 1. Scan raw clips into Day 1..N with thumbnails & roadmap.json
+cinevlog scan --footage /path/to/raw_videos --workspace ./my_vlog --project "Vietnam_5Days"
+
+# 2. Launch the Web Studio at http://127.0.0.1:8080 (add --host 0.0.0.0 for LAN mobile/tablet access)
+cinevlog studio --workspace ./my_vlog --port 8080
+```
+
+- **Instant 4K HTTP 206 Byte-Range Preview**: Click any clip thumbnail to scrub multi-gigabyte 4K raw files directly in the browser modal.
+- **Live Auto-Save to `roadmap.json`**: Toggle clip keep/skip, trim `In / Out` timestamps, and write short notes per clip with debounced auto-sync — ready for your AI Agent (`SKILL.md`) or `cinevlog render`.
+
+---
+
 ## 📥 Which AI Models Should You Download?
 
 The core repository bundles **0 GB of model weights** and runs `--mode broll` & `examples/quickstart_demo.py` immediately with zero downloads. Download external models only for the AI capabilities you want (full details & licenses in **[MODELS.md](./MODELS.md)**):

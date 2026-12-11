@@ -21,10 +21,24 @@ cinevlog auto --footage /path/to/raw_videos --out ./output/Auto_Vlog.mp4 --title
   1. **全血 AI 编剧模式**（本地已装 `Ollama qwen2.5vl:7b` 或配置了免费 `GLM-4.6V-Flash` / `Qwen-VL` API）：OpenCV 自动剔除抖动和拍天废片选出最佳时间窗 -> 视觉模型自动看懂每段拍了什么 -> ASR 提取现场原声 -> 自动生成片头高光混剪、章节卡、双语字幕与口语化旁白 -> `VO-Sync` 严格音画同步合成！
   2. **纯离线零模型 B-Roll 卡点模式**（加 `--mode broll`，或未配置视觉模型时自动无缝降级）：**0 MB 模型下载、完全断网可用**！自动提取拍摄时间生成左上角时间印记（如 `08:30 AM · SCENE 01`），OpenCV 截取每条视频最稳精华并防抖，严格踩在内置 `120 BPM Tropical House` 鼓点上完成白闪/缩放卡点快剪！
 
-### 模式二：Web 可视化分镜台 + AI 精剪 (`scan` -> `studio` -> `render`)
-适合你希望亲自挑选镜头或补充真实旅行心情（比如“这家店是 AI 推荐的”、“红教堂刚好在维修”）：
-1. `cinevlog scan` 扫描素材并启动 `cinevlog studio` 网页工作台（支持 HTTP 206 流式秒开数 GB 4K 原片）；
-2. 在网页上随手写几句大白话备注，交给 AI Agent（配合 [`SKILL.md`](./SKILL.md)）或 `cinevlog render` 编排成更具个人叙事灵魂的精剪 Vlog。
+### 模式二：Web 可视化标记与分镜工作台 (`cinevlog studio`) + AI 精剪
+适合你希望亲自预览镜头、勾选去留或补充真实旅行细节（比如“这家店是 AI 推荐的”、“粉红教堂刚好在维修”）：
+
+```bash
+# 第一步：扫描原始视频目录，自动按拍摄日期归为 Day 1 ~ Day N，抽帧生成缩略图并初始化 roadmap.json
+cinevlog scan --footage /path/to/raw_videos --workspace ./my_vlog --project "越南五日游"
+
+# 第二步：启动同款暗黑风 Web 标记工作台（本机访问 http://127.0.0.1:8080 ；加 --host 0.0.0.0 可在局域网手机/iPad 上边看边标！）
+cinevlog studio --workspace ./my_vlog --port 8080
+```
+
+- **网页标记工作台（`cinevlog/studio/index.html`）内置能力**：
+  - **按天自动分栏 (`Day 1 ~ Day N`)**：实时统计每天已标注进度与选用片段总时长；
+  - **4K 原片秒开拖拽预览**：内置多线程 `HTTP 206 Range` 流媒体服务，点击任意片段缩略图即可弹窗流畅播放数 GB 的 4K 原片；
+  - **片段筛选与出入点裁剪**：支持一键勾选/剔除片段（`选用该片段`）、填写保留入点/出点（`In / Out`，如 `01:10` - `02:30`）；
+  - **400ms 防抖实时自动保存**：随手输入的片段描述与本日行程印象自动同步写回 `<workspace>/roadmap.json`，无需担心刷新丢失；
+  - **成片与分镜回显**：渲染完成后，网页顶部自动展开成片播放器、MP4 下载按钮与完整 AI 分镜时间轴对照表。
+- 标完几句备注后，既可以直接让 AI Agent（配合 [`SKILL.md`](./SKILL.md)）读取 `roadmap.json` 自动编排精剪，也可以运行 `cinevlog analyze` + `cinevlog render` 一键生成成片。
 
 ---
 
