@@ -9,6 +9,8 @@
 
 [中文说明 (README.md)](./README.md) · [Model Downloads & Licenses (MODELS.md)](./MODELS.md) · [AI Agent Skill (SKILL.md)](./SKILL.md) · [LINUX DO Community](https://linux.do/)
 
+🎬 **Demo Video**: [富国岛度假Day2：顶楼直视无敌海景！去餐厅被服务员突然飙韩语？夜晚海滩火焰大秀直接值回票价｜越南5日游 Vlog_哔哩哔哩_bilibili](https://www.bilibili.com/video/BV1T4sq62EBf/)
+
 ---
 
 ## What Does It Do?

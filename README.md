@@ -9,6 +9,8 @@
 
 [English README](./README_EN.md) · [详细模型清单与商用协议 (MODELS.md)](./MODELS.md) · [AI 助手技能文件 (SKILL.md)](./SKILL.md) · [LINUX DO 社区](https://linux.do/)
 
+🎬 **在线演示视频**：[富国岛度假Day2：顶楼直视无敌海景！去餐厅被服务员突然飙韩语？夜晚海滩火焰大秀直接值回票价｜越南5日游 Vlog_哔哩哔哩_bilibili](https://www.bilibili.com/video/BV1T4sq62EBf/)
+
 ---
 
 ## 这是什么？（一句话看懂）
