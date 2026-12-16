@@ -125,6 +125,7 @@ def scan_footage_directory(
     old_by_source: Dict[str, Dict[str, Any]] = {}
     old_by_name: Dict[str, Dict[str, Any]] = {}
     old_day_fields: Dict[str, Dict[str, Any]] = {}
+    reserved_ids: set[str] = set()
     if os.path.isfile(roadmap_file):
         try:
             with open(roadmap_file, "r", encoding="utf-8") as f:
@@ -142,6 +143,9 @@ def scan_footage_directory(
                 for old_clip in day.get("clips", []):
                     if not isinstance(old_clip, dict):
                         continue
+                    old_id = old_clip.get("id")
+                    if isinstance(old_id, str) and old_id:
+                        reserved_ids.add(old_id)
                     source = old_clip.get("sourceFile")
                     if isinstance(source, str) and source:
                         old_by_source[os.path.normcase(os.path.realpath(source))] = old_clip
@@ -155,15 +159,15 @@ def scan_footage_directory(
     by_date: Dict[str, List[Dict[str, Any]]] = {}
     used_ids: set[str] = set()
 
-    def unique_id(candidate: str, source: str) -> str:
-        """Keep readable IDs while making collisions deterministic and global."""
-        if candidate not in used_ids:
+    def unique_id(candidate: str, source: str, preserve: bool = False) -> str:
+        """Keep existing IDs reserved even if new footage sorts first."""
+        if candidate not in used_ids and (preserve or candidate not in reserved_ids):
             used_ids.add(candidate)
             return candidate
         digest = hashlib.sha1(os.path.realpath(source).encode("utf-8")).hexdigest()[:10]
         unique = f"{candidate}_{digest}"
         suffix = 2
-        while unique in used_ids:
+        while unique in used_ids or unique in reserved_ids:
             unique = f"{candidate}_{digest}_{suffix}"
             suffix += 1
         used_ids.add(unique)
@@ -188,7 +192,10 @@ def scan_footage_directory(
         source_url = full_path.replace("\\", "/")
         old_clip = old_by_source.get(os.path.normcase(os.path.realpath(full_path))) or old_by_name.get(fname)
         old_id = old_clip.get("id") if old_clip else None
-        clip_id = unique_id(old_id if isinstance(old_id, str) and old_id else short_id, full_path)
+        if isinstance(old_id, str) and old_id:
+            clip_id = unique_id(old_id, full_path, preserve=True)
+        else:
+            clip_id = unique_id(short_id, full_path)
         if re.fullmatch(r"[A-Za-z0-9._-]+", clip_id) and clip_id not in {".", ".."}:
             thumb_key = clip_id
         else:

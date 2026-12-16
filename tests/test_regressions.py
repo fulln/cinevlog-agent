@@ -110,6 +110,37 @@ class RegressionTests(unittest.TestCase):
             thumb_path = (workspace / clip["thumb"].lstrip("/")).resolve()
             self.assertTrue(thumb_path.is_relative_to((workspace / "thumbs").resolve()))
 
+    def test_rescan_reserves_existing_id_before_earlier_new_clip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            raw = Path(tmp) / "raw"
+            workspace = Path(tmp) / "workspace"
+            raw.mkdir()
+
+            def make_clip(name, color):
+                subprocess.run(
+                    ["ffmpeg", "-y", "-v", "error", "-f", "lavfi",
+                     "-i", f"color={color}:s=160x90:d=0.5",
+                     "-c:v", "libx264", str(raw / name)],
+                    check=True,
+                )
+
+            old = "DJI_20260102000000_0001_D.mp4"
+            new = "DJI_20260101000000_0001_D.mp4"
+            make_clip(old, "blue")
+            first = scan_footage_directory(str(raw), str(workspace), "Test")
+            clip = first["days"][0]["clips"][0]
+            original_id = clip["id"]
+            clip["userDesc"] = "原有剪辑备注"
+            with open(workspace / "roadmap.json", "w", encoding="utf-8") as f:
+                json.dump(first, f)
+
+            make_clip(new, "red")
+            second = scan_footage_directory(str(raw), str(workspace), "Test")
+            by_id = {c["id"]: c for d in second["days"] for c in d["clips"]}
+            self.assertEqual(len(by_id), 2)
+            self.assertEqual(by_id[original_id]["sourceFile"], str(raw / old))
+            self.assertEqual(by_id[original_id]["userDesc"], "原有剪辑备注")
+
     def test_tts_cache_is_invalidated_by_text(self):
         calls = []
 
