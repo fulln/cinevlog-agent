@@ -39,7 +39,7 @@ def build_zero_annotation_edl(
     roadmap: Dict[str, Any],
     day: int = 1,
     mode: str = "auto",
-    bpm: float = 120.0,
+    bpm: Optional[float] = None,
     bgm_style: str = "tropical_120bpm",
     shot_dur: float = 3.0,
     enable_vo: bool = True,
@@ -57,12 +57,16 @@ def build_zero_annotation_edl(
     if not days:
         raise ValueError("No video clips found in roadmap.")
 
-    day_obj = next((d for d in days if d.get("day") == day), days[0])
+    day_obj = next((d for d in days if d.get("day") == day), None)
+    if day_obj is None:
+        raise ValueError(f"Day {day} was not found in the roadmap.")
     clips = [c for c in day_obj.get("clips", []) if c.get("keep", True)]
     if not clips:
         raise ValueError(f"Day {day} has no active clips.")
 
-    beat_shot_dur = snap_to_beat(shot_dur, bpm=bpm, min_sec=1.5)
+    style_bpm = 96.0 if any(token in bgm_style.lower() for token in ("lofi", "96", "chill")) else 120.0
+    effective_bpm = style_bpm if bpm is None else float(bpm)
+    beat_shot_dur = snap_to_beat(shot_dur, bpm=effective_bpm, min_sec=1.5)
     analyzed_items: List[Dict[str, Any]] = []
 
     use_vlm = mode in ("auto", "ai")
@@ -96,15 +100,18 @@ def build_zero_annotation_edl(
                     print(f"[Auto-Director] VLM unavailable ({exc}); switching to offline CV B-Roll mode.")
                 use_vlm = False
 
-        # 3. Optional ASR speech snippet fallback
+        # 3. Optional ASR speech snippet fallback. ASR remains independent
+        # from VLM availability so an unavailable vision service does not
+        # suppress a locally available transcription backend.
         asr_line = ""
-        if not desc_cn and mode in ("auto", "ai") and use_vlm:
+        if not desc_cn and mode in ("auto", "ai"):
             try:
                 asr_segs = transcribe_media(src)
                 if asr_segs:
                     asr_line = asr_segs[0].get("text", "").strip()
-            except Exception:
-                pass
+            except Exception as exc:
+                if idx == 1:
+                    print(f"[Auto-Director] ASR unavailable ({exc}); continuing without transcript.")
 
         analyzed_items.append({
             "idx": idx,
@@ -129,7 +136,7 @@ def build_zero_annotation_edl(
                 "cid": c["id"],
                 "video": c["sourceFile"],
                 "start": h_item["start"],
-                "dur": snap_to_beat(1.0, bpm=bpm, min_sec=1.0),
+                "dur": snap_to_beat(1.0, bpm=effective_bpm, min_sec=1.0),
                 "tag": f"HIGHLIGHT · 镜头 {h_i + 1:02d}",
                 "sub": h_item["desc_cn"][:26] if h_item["desc_cn"] else f"{episode_title} · 高光时刻",
                 "en": "HIGHLIGHT MONTAGE · 4K CINEMATIC CUT",
@@ -184,7 +191,7 @@ def build_zero_annotation_edl(
     return {
         "title": f"{episode_title} - Day {day_obj.get('day', 1)}",
         "geo_prefix": geo_prefix,
-        "bpm": bpm,
+        "bpm": effective_bpm,
         "bgm_style": bgm_style,
         "width": 1920,
         "height": 1080,
@@ -201,7 +208,7 @@ def run_zero_annotation_pipeline(
     out_mp4: str,
     day: int = 1,
     mode: str = "auto",
-    bpm: float = 120.0,
+    bpm: Optional[float] = None,
     bgm_style: str = "tropical_120bpm",
     shot_dur: float = 3.0,
     enable_vo: bool = True,

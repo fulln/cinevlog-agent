@@ -7,6 +7,7 @@ Cinematic Editorial Typography & Kinetic HUD Renderer:
 - Beat-Accurate White Flash & Spring Zoom Punch-In Effects
 """
 
+import math
 import os
 import subprocess
 from typing import Optional, Tuple
@@ -232,6 +233,23 @@ def ease_out_cubic(x: float) -> float:
     return 1.0 - (1.0 - x) ** 3
 
 
+def _atempo_chain(speed_factor: float) -> str:
+    """Build an FFmpeg atempo chain whose product equals the requested speed."""
+    if not math.isfinite(speed_factor) or speed_factor <= 0:
+        raise ValueError(f"speed_factor must be a positive finite number, got {speed_factor!r}")
+    factors = []
+    remaining = float(speed_factor)
+    while remaining < 0.5:
+        factors.append(0.5)
+        remaining /= 0.5
+    while remaining > 2.0:
+        factors.append(2.0)
+        remaining /= 2.0
+    if abs(remaining - 1.0) > 1e-6:
+        factors.append(remaining)
+    return ",".join(f"atempo={factor:.8g}" for factor in factors) or "anull"
+
+
 def render_cinematic_segment(
     video_path: str,
     start_sec: float,
@@ -256,12 +274,18 @@ def render_cinematic_segment(
     and encode a single Vlog shot segment to `out_mp4`.
     """
     os.makedirs(os.path.dirname(os.path.abspath(out_mp4)) or ".", exist_ok=True)
+    target_dur = float(target_dur)
+    speed_factor = float(speed_factor)
+    if not math.isfinite(target_dur) or target_dur <= 0:
+        raise ValueError(f"target_dur must be positive and finite, got {target_dur!r}")
+    if not math.isfinite(speed_factor) or speed_factor <= 0:
+        raise ValueError(f"speed_factor must be positive and finite, got {speed_factor!r}")
     target_frames = max(1, int(round(target_dur * fps)))
     raw_fetch_dur = target_dur * speed_factor + 0.3
 
     vf_chain = f"scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2"
-    if speed_factor > 1.0:
-        vf_chain = f"setpts=PTS/{speed_factor:.2f}," + vf_chain
+    if abs(speed_factor - 1.0) > 1e-6:
+        vf_chain = f"setpts=PTS/{speed_factor:.8g}," + vf_chain
 
     cmd_dec = [
         "ffmpeg", "-v", "quiet",
@@ -273,22 +297,36 @@ def render_cinematic_segment(
     ]
     proc = subprocess.Popen(cmd_dec, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     frame_bytes = width * height * 3
-    frames = []
-    while proc.stdout is not None and len(frames) < target_frames:
+    frame_store_path = out_mp4 + ".frames.tmp"
+    frame_store = np.memmap(
+        frame_store_path,
+        dtype=np.uint8,
+        mode="w+",
+        shape=(target_frames, height, width, 3),
+    )
+    decoded_frames = 0
+    while proc.stdout is not None and decoded_frames < target_frames:
         buf = proc.stdout.read(frame_bytes)
         if len(buf) < frame_bytes:
             break
-        frames.append(np.frombuffer(buf, dtype=np.uint8).reshape((height, width, 3)).copy())
+        frame_store[decoded_frames] = np.frombuffer(buf, dtype=np.uint8).reshape((height, width, 3))
+        decoded_frames += 1
     if proc.stdout is not None:
         proc.stdout.close()
     proc.wait()
 
-    if not frames:
+    if decoded_frames == 0:
+        del frame_store
+        if os.path.exists(frame_store_path):
+            os.remove(frame_store_path)
         return False
-    while len(frames) < target_frames:
-        frames.append(frames[-1].copy())
+    while decoded_frames < target_frames:
+        frame_store[decoded_frames] = frame_store[decoded_frames - 1]
+        decoded_frames += 1
+    frame_store.flush()
 
-    n_frames = len(frames)
+    frames = frame_store
+    n_frames = target_frames
     diff = (
         compute_stabilization_corrections(frames)
         if (stabilize and n_frames > 5)
@@ -376,17 +414,22 @@ def render_cinematic_segment(
         capture_output=True,
         text=True,
     )
+    if probe_audio.returncode != 0:
+        raise RuntimeError(
+            f"Could not inspect audio streams in {video_path}: "
+            f"{probe_audio.stderr.strip() or 'ffprobe exited with a non-zero status'}"
+        )
     has_audio = bool(probe_audio.stdout.strip())
 
     if has_audio:
         cmd_mux = [
             "ffmpeg", "-y", "-v", "quiet",
             "-i", temp_video_only,
-            "-ss", str(start_sec), "-t", str(target_dur),
+            "-ss", str(start_sec), "-t", str(raw_fetch_dur),
             "-i", video_path,
             "-map", "0:v:0", "-map", "1:a:0",
             "-c:v", "copy",
-            "-af", f"volume={vol_val:.2f},afade=t=in:st=0:d=0.10,afade=t=out:st={max(0.05, target_dur-0.12):.2f}:d=0.10,apad",
+            "-af", f"{_atempo_chain(speed_factor)},volume={vol_val:.2f},afade=t=in:st=0:d=0.10,afade=t=out:st={max(0.05, target_dur-0.12):.2f}:d=0.10,apad",
             "-ar", "44100", "-ac", "2", "-c:a", "aac", "-b:a", "192k",
             "-t", f"{target_dur:.4f}",
             out_mp4,
@@ -406,4 +449,7 @@ def render_cinematic_segment(
     subprocess.run(cmd_mux, check=True)
     if os.path.exists(temp_video_only):
         os.remove(temp_video_only)
+    del frame_store
+    if os.path.exists(frame_store_path):
+        os.remove(frame_store_path)
     return True

@@ -7,9 +7,10 @@ Unified Music / BGM generation interface:
 """
 
 import json
+import math
 import os
 import subprocess
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 from ..bgm import generate_lofi_vlog_bgm, generate_upbeat_tropical_house_bgm
 from .registry import resolve_baocut_bin
@@ -21,25 +22,32 @@ def generate_music_track(
     backend: str = "procedural",
     style: str = "tropical_120bpm",
     prompt: str = "upbeat tropical travel vlog instrumental, warm marimba, crisp drums, 120 bpm",
+    bpm: Optional[float] = None,
 ) -> Dict[str, Any]:
     """
     Generate a background music WAV track of the requested duration.
+
+    ``bpm`` is the beat grid used by the procedural synthesizers. When omitted,
+    each style keeps its documented default (120 BPM tropical or 96 BPM lo-fi).
     """
     out_abs = os.path.abspath(out_wav)
     os.makedirs(os.path.dirname(out_abs) or ".", exist_ok=True)
     chosen = backend.lower().strip()
+    requested_bpm = None if bpm is None else float(bpm)
+    if requested_bpm is not None and (not math.isfinite(requested_bpm) or requested_bpm <= 0):
+        raise ValueError(f"BPM must be a positive finite number, got {bpm!r}.")
 
     if chosen == "procedural":
         if "lofi" in style.lower() or "96" in style.lower() or "chill" in style.lower():
-            generate_lofi_vlog_bgm(out_abs, duration_sec=duration_sec)
-            bpm = 96.0
+            effective_bpm = requested_bpm if requested_bpm is not None else 96.0
+            generate_lofi_vlog_bgm(out_abs, duration_sec=duration_sec, bpm=effective_bpm)
         else:
-            generate_upbeat_tropical_house_bgm(out_abs, duration_sec=duration_sec)
-            bpm = 120.0
+            effective_bpm = requested_bpm if requested_bpm is not None else 120.0
+            generate_upbeat_tropical_house_bgm(out_abs, duration_sec=duration_sec, bpm=effective_bpm)
         return {
             "wav": out_abs,
             "duration": duration_sec,
-            "bpm": bpm,
+            "bpm": effective_bpm,
             "backend": "procedural",
             "license": "MIT (Commercial-Safe)",
         }
@@ -55,6 +63,9 @@ def generate_music_track(
         )
         work_dir = os.path.dirname(out_abs) or "."
         out_name = os.path.basename(out_abs)
+        effective_bpm = requested_bpm if requested_bpm is not None else 120.0
+        if requested_bpm is not None:
+            prompt = f"{prompt}, {effective_bpm:g} bpm"
         cmd = [
             baocut_bin, "music", prompt,
             "--model", "yue2-3b@audio-cpp-q8",
@@ -83,7 +94,7 @@ def generate_music_track(
         return {
             "wav": out_abs,
             "duration": duration_sec,
-            "bpm": 120.0,
+            "bpm": effective_bpm,
             "backend": "baocut-yue2",
             "license": "CC-BY-NC-4.0 (Non-Commercial)",
         }

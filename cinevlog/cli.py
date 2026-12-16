@@ -121,6 +121,7 @@ def cmd_bgm(args: argparse.Namespace) -> None:
         backend=args.backend,
         style=args.style,
         prompt=args.prompt,
+        bpm=args.bpm,
     )
     print(f"[BGM] Generated {res['wav']} ({res['duration']}s, {res['bpm']} BPM, {res['license']})")
 
@@ -262,6 +263,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_bgm.add_argument("--style", default="tropical_120bpm", choices=["tropical_120bpm", "lofi_96bpm"])
     p_bgm.add_argument("--backend", default="procedural", choices=["procedural", "baocut-yue2"])
     p_bgm.add_argument("--prompt", default="upbeat tropical travel vlog instrumental, 120 bpm")
+    p_bgm.add_argument("--bpm", type=float, default=None, help="Beat grid BPM; defaults to the selected style")
     p_bgm.set_defaults(func=cmd_bgm)
 
     p_tts = sub.add_parser("tts", help="Synthesize Vlog voiceover narration via BaoCut / Edge-TTS / OpenAI")
@@ -311,7 +313,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_auto.add_argument("--title", default="光影漫游记", help="Episode main title for cover & chapter card")
     p_auto.add_argument("--geo-prefix", default="CINEVLOG 4K", help="Top-left Geo-Stamp prefix")
-    p_auto.add_argument("--bpm", type=float, default=120.0, help="Beat-grid BPM (default: 120)")
+    p_auto.add_argument("--bpm", type=float, default=None, help="Beat-grid BPM (defaults to the selected music style)")
     p_auto.add_argument("--bgm-style", default="tropical_120bpm", choices=["tropical_120bpm", "lofi_96bpm"])
     p_auto.add_argument("--shot-dur", type=float, default=3.0, help="Base shot duration in seconds")
     p_auto.add_argument("--no-vo", action="store_true", help="Disable TTS voiceover narration (subtitles + BGM only)")

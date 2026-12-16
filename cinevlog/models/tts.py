@@ -8,6 +8,8 @@ Supported backends:
 4. 'auto': Tries 'baocut' -> 'edge-tts' -> 'openai'
 """
 
+import hashlib
+import importlib.util
 import json
 import os
 import subprocess
@@ -131,11 +133,29 @@ def _synthesize_edge_tts(
     # Try sys.executable so venv python is always used
     import sys
     cmd[0] = sys.executable
-
-    res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
-    if res.returncode != 0:
+    if importlib.util.find_spec("edge_tts") is None:
         raise RuntimeError(
-            f"edge-tts failed (install via `pip install edge-tts`): {res.stderr or res.stdout}"
+            "edge-tts is not installed in the Python environment running CineVlog. "
+            "Install it with `python -m pip install edge-tts`."
+        )
+
+    try:
+        res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", timeout=120)
+    except subprocess.TimeoutExpired as exc:
+        if os.path.exists(temp_mp3):
+            os.remove(temp_mp3)
+        raise RuntimeError(
+            "edge-tts request timed out after 120 seconds. "
+            "Check network access to Microsoft TTS, or use `--tts-backend baocut` / `openai`."
+        ) from exc
+    if res.returncode != 0:
+        detail = (res.stderr or res.stdout).strip()
+        if os.path.exists(temp_mp3):
+            os.remove(temp_mp3)
+        raise RuntimeError(
+            "edge-tts request failed after the package was found. "
+            "Check network access to Microsoft TTS, or use `--tts-backend baocut` / `openai`. "
+            f"Details: {detail}"
         )
 
     subprocess.run(
@@ -225,6 +245,7 @@ def _synthesize_openai_tts(
     }
 
 
+
 def synthesize_speech(
     text: str,
     out_wav: str,
@@ -240,45 +261,99 @@ def synthesize_speech(
 ) -> Dict[str, Any]:
     """
     Synthesize a voiceover line to WAV and return its exact duration in seconds.
+
+    A sidecar metadata file binds a cache entry to its text and synthesis
+    parameters, so reusing a VO id cannot silently reuse stale narration.
+    Automatic mode tries every detected backend until one succeeds.
     """
     out_abs = os.path.abspath(out_wav)
-    if use_cache and os.path.isfile(out_abs) and os.path.getsize(out_abs) > 1024:
-        return {
-            "wav": out_abs,
-            "duration": get_audio_duration(out_abs),
-            "backend": "cached",
-            "model": model,
-            "voice": voice,
+    meta_path = out_abs + ".meta.json"
+    requested_backend = backend.lower().strip()
+    cache_payload = {
+        "text": text,
+        "backend": requested_backend,
+        "model": model,
+        "voice": voice,
+        "language": language,
+        "instructions": instructions,
+        "seed": seed,
+        "edge_voice_env": os.environ.get("EDGE_TTS_VOICE", ""),
+        "openai_base_url": os.environ.get("OPENAI_BASE_URL", ""),
+        "openai_model_env": os.environ.get("OPENAI_TTS_MODEL", ""),
+        "openai_voice_env": os.environ.get("OPENAI_TTS_VOICE", ""),
+        "baocut_bin": os.environ.get("BAOCUT_BIN", ""),
+    }
+    available = detect_available_backends() if requested_backend == "auto" else None
+    if available is not None:
+        cache_payload["auto_backends"] = {
+            key: bool(available.get(key))
+            for key in ("baocut_cli", "edge_tts", "openai_api_key_set")
         }
+    cache_key = hashlib.sha256(
+        json.dumps(cache_payload, ensure_ascii=False, sort_keys=True).encode("utf-8")
+    ).hexdigest()
+    if use_cache and os.path.isfile(out_abs) and os.path.getsize(out_abs) > 1024:
+        try:
+            with open(meta_path, "r", encoding="utf-8") as f:
+                meta = json.load(f)
+            if meta.get("cache_key") == cache_key:
+                return {
+                    "wav": out_abs,
+                    "duration": get_audio_duration(out_abs),
+                    "backend": "cached",
+                    "model": model,
+                    "voice": voice,
+                }
+        except (OSError, ValueError, TypeError):
+            pass
 
-    chosen = backend.lower().strip()
-    if chosen == "auto":
+    def run_backend(selected: str) -> Dict[str, Any]:
+        if selected == "baocut":
+            return _synthesize_baocut(
+                text=text,
+                out_wav=out_abs,
+                model=model,
+                voice=voice,
+                language=language,
+                instructions=instructions,
+                seed=seed,
+            )
+        if selected in ("edge", "edge-tts", "edgetts"):
+            return _synthesize_edge_tts(text=text, out_wav=out_abs, voice=voice)
+        if selected in ("openai", "openai-api", "api"):
+            return _synthesize_openai_tts(text=text, out_wav=out_abs, model=model, voice=voice)
+        raise ValueError(f"Unknown TTS backend: {selected}")
+
+    if requested_backend == "auto":
         avail = detect_available_backends()
+        candidates = []
         if avail["baocut_cli"]:
-            chosen = "baocut"
-        elif avail["edge_tts"]:
-            chosen = "edge-tts"
-        elif avail["openai_api_key_set"]:
-            chosen = "openai"
-        else:
+            candidates.append("baocut")
+        if avail["edge_tts"]:
+            candidates.append("edge-tts")
+        if avail["openai_api_key_set"]:
+            candidates.append("openai")
+        if not candidates:
             raise RuntimeError(
                 "No TTS backend available. Install BaoCut (Qwen3-TTS), "
                 "or run `pip install edge-tts`, or set OPENAI_API_KEY."
             )
-
-    if chosen == "baocut":
-        return _synthesize_baocut(
-            text=text,
-            out_wav=out_abs,
-            model=model,
-            voice=voice,
-            language=language,
-            instructions=instructions,
-            seed=seed,
-        )
-    elif chosen in ("edge", "edge-tts", "edgetts"):
-        return _synthesize_edge_tts(text=text, out_wav=out_abs, voice=voice)
-    elif chosen in ("openai", "openai-api", "api"):
-        return _synthesize_openai_tts(text=text, out_wav=out_abs, model=model, voice=voice)
+        errors = []
+        result = None
+        for candidate in candidates:
+            try:
+                result = run_backend(candidate)
+                break
+            except Exception as exc:
+                errors.append(f"{candidate}: {exc}")
+        if result is None:
+            raise RuntimeError("All automatic TTS backends failed: " + " | ".join(errors)) from None
     else:
-        raise ValueError(f"Unknown TTS backend: {backend}")
+        result = run_backend(requested_backend)
+
+    os.makedirs(os.path.dirname(meta_path) or ".", exist_ok=True)
+    temp_meta = meta_path + ".tmp"
+    with open(temp_meta, "w", encoding="utf-8") as f:
+        json.dump({"cache_key": cache_key, "duration": result.get("duration")}, f, ensure_ascii=False)
+    os.replace(temp_meta, meta_path)
+    return result

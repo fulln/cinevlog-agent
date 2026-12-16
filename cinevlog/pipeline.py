@@ -9,7 +9,9 @@ Audio-Driven VO-Synced & Beat-Locked EDL Rendering Pipeline:
    and attach optional custom Magazine Cover (`attached_pic`).
 """
 
+import hashlib
 import json
+import math
 import os
 import subprocess
 from typing import Any, Dict, List, Optional
@@ -17,16 +19,65 @@ import numpy as np
 
 from .cv_engine import fmt_mmss
 from .models.music import generate_music_track
-from .models.tts import synthesize_speech
+from .models.tts import get_audio_duration, synthesize_speech
 from .typography import render_cinematic_segment
 
 
 def snap_to_beat(duration_sec: float, bpm: float = 120.0, min_sec: float = 2.0) -> float:
     """Snap a duration upward to an exact beat multiple (e.g. 0.5s at 120 BPM)."""
-    beat_unit = 60.0 / float(bpm)
+    bpm = float(bpm)
+    duration_sec = float(duration_sec)
+    min_sec = float(min_sec)
+    if not np.isfinite(bpm) or bpm <= 0:
+        raise ValueError(f"bpm must be positive and finite, got {bpm!r}")
+    if not np.isfinite(duration_sec) or not np.isfinite(min_sec) or min_sec < 0:
+        raise ValueError("duration_sec and min_sec must be finite; min_sec cannot be negative")
+    beat_unit = 60.0 / bpm
     val = max(min_sec, duration_sec)
     steps = int(np.ceil((val - 1e-6) / beat_unit))
     return round(steps * beat_unit, 3)
+
+
+def _build_vo_timeline(
+    shots: List[Dict[str, Any]],
+    vo_durs: Dict[str, float],
+    vo_wavs: Dict[str, str],
+    start_offset_sec: float = 0.15,
+) -> List[Dict[str, Any]]:
+    """Place each voice block once, preserving intentional repeats without groups."""
+    timeline: List[Dict[str, Any]] = []
+    active_group = None
+    active_vo_id = None
+    cur_t = 0.0
+
+    for idx, shot in enumerate(shots):
+        group_id = shot.get("vo_group")
+        vo_id = shot.get("vo")
+        if group_id:
+            if group_id != active_group:
+                active_group = group_id
+                active_vo_id = None
+            if active_vo_id is None and vo_id in vo_wavs:
+                timeline.append({
+                    "id": vo_id,
+                    "start_sec": round(cur_t + start_offset_sec, 2),
+                    "duration": vo_durs[vo_id],
+                    "wav": vo_wavs[vo_id],
+                })
+                active_vo_id = vo_id
+        else:
+            active_group = None
+            active_vo_id = None
+            if vo_id in vo_wavs:
+                timeline.append({
+                    "id": vo_id,
+                    "start_sec": round(cur_t + start_offset_sec, 2),
+                    "duration": vo_durs[vo_id],
+                    "wav": vo_wavs[vo_id],
+                })
+        cur_t += float(shot.get("dur", 3.0))
+
+    return timeline
 
 
 def render_edl_project(
@@ -97,9 +148,18 @@ def render_edl_project(
             rm = json.load(f)
         for d in rm.get("days", []):
             for c in d.get("clips", []):
-                clips_by_id[c["id"]] = c
+                clip_id = c.get("id")
+                if not clip_id:
+                    raise ValueError("Roadmap clip is missing an id.")
+                if clip_id in clips_by_id:
+                    raise ValueError(f"Roadmap contains duplicate clip id: {clip_id}")
+                clips_by_id[clip_id] = c
 
-    bpm = float(edl_data.get("bpm", 120.0))
+    bgm_style = str(edl_data.get("bgm_style", "tropical_120bpm"))
+    default_bpm = 96.0 if any(token in bgm_style.lower() for token in ("lofi", "96", "chill")) else 120.0
+    bpm = float(edl_data.get("bpm", default_bpm))
+    if not math.isfinite(bpm) or bpm <= 0:
+        raise ValueError(f"EDL bpm must be positive and finite, got {bpm!r}")
     geo_prefix = str(edl_data.get("geo_prefix", "CINEVLOG 4K"))
     width = int(edl_data.get("width", 1920))
     height = int(edl_data.get("height", 1080))
@@ -116,20 +176,37 @@ def render_edl_project(
     for vb in vo_blocks:
         vid = vb["id"]
         preset_wav = vb.get("wav")
-        target_wav = (
-            os.path.abspath(os.path.join(workspace_abs, preset_wav))
-            if preset_wav
-            else os.path.join(vo_dir, f"{vid}.wav")
-        )
-        info = synthesize_speech(
-            text=vb["text"],
-            out_wav=target_wav,
-            backend=eff_tts_backend,
-            model=tts_cfg.get("model", "qwen3-tts-1.7b-customvoice@audio-cpp-q8"),
-            voice=tts_cfg.get("voice", "Ryan"),
-            language=tts_cfg.get("language", "zh"),
-            instructions=tts_cfg.get("instructions"),
-        )
+        if preset_wav:
+            target_wav = os.path.abspath(os.path.join(workspace_abs, preset_wav))
+        else:
+            cache_name = str(vid)
+            if not cache_name or cache_name in {".", ".."} or any(
+                not (ch.isalnum() or ch in "._-") for ch in cache_name
+            ):
+                cache_name = hashlib.sha256(cache_name.encode("utf-8")).hexdigest()[:24]
+            target_wav = os.path.join(vo_dir, f"{cache_name}.wav")
+        try:
+            if preset_wav and os.path.isfile(target_wav):
+                info = {
+                    "wav": target_wav,
+                    "duration": get_audio_duration(target_wav),
+                    "backend": "file",
+                }
+            else:
+                info = synthesize_speech(
+                    text=vb["text"],
+                    out_wav=target_wav,
+                    backend=eff_tts_backend,
+                    model=tts_cfg.get("model", "qwen3-tts-1.7b-customvoice@audio-cpp-q8"),
+                    voice=tts_cfg.get("voice", "Ryan"),
+                    language=tts_cfg.get("language", "zh"),
+                    instructions=tts_cfg.get("instructions"),
+                )
+        except Exception as exc:
+            if str(eff_tts_backend).lower().strip() != "auto":
+                raise
+            print(f"[VO] {vid}: unavailable ({exc}); continuing without this voiceover.")
+            continue
         vo_durs[vid] = float(info["duration"])
         vo_wavs[vid] = info["wav"]
         print(f"[VO] {vid}: {vo_durs[vid]:.2f}s ({info['backend']}) - {vb['text']}")
@@ -168,7 +245,7 @@ def render_edl_project(
 
     # 3. Render every shot with OpenCV stabilization & kinetic magazine HUD
     seg_files: List[str] = []
-    vo_timeline: List[Dict[str, Any]] = []
+    vo_timeline = _build_vo_timeline(shots, vo_durs, vo_wavs)
     scenes_summary: List[Dict[str, Any]] = []
     cur_t = 0.0
 
@@ -187,17 +264,8 @@ def render_edl_project(
         dur = float(item.get("dur", 3.0))
         start_s = float(item.get("start", item.get("s", 0.0)))
 
-        if item.get("vo") and item["vo"] in vo_wavs:
-            vid = item["vo"]
-            vo_timeline.append({
-                "id": vid,
-                "start_sec": round(cur_t + 0.15, 2),
-                "duration": vo_durs[vid],
-                "wav": vo_wavs[vid],
-            })
-
         chap = tuple(item["chap"]) if item.get("chap") else None
-        out_seg = os.path.join(temp_dir, f"seg_{idx:03d}_{cid}.mp4")
+        out_seg = os.path.join(temp_dir, f"seg_{idx:03d}.mp4")
         print(f"[{idx+1}/{len(shots)}] Rendering {cid} @ {fmt_mmss(start_s)} ({dur:.2f}s) -> t={cur_t:.2f}s")
         ok = render_cinematic_segment(
             video_path=video_src,
@@ -236,7 +304,7 @@ def render_edl_project(
     concat_txt = os.path.join(temp_dir, "concat_list.txt")
     with open(concat_txt, "w", encoding="utf-8") as f:
         for sf in seg_files:
-            safe_p = sf.replace("\\", "/")
+            safe_p = sf.replace("\\", "/").replace("'", "'\\''")
             f.write(f"file '{safe_p}'\n")
 
     joined_mp4 = os.path.join(temp_dir, "joined_no_bgm.mp4")
@@ -255,7 +323,8 @@ def render_edl_project(
             out_wav=bgm_wav,
             duration_sec=total_dur + 4.0,
             backend=edl_data.get("bgm_backend", bgm_backend),
-            style=edl_data.get("bgm_style", f"tropical_{int(bpm)}bpm"),
+            style=bgm_style,
+            bpm=bpm,
         )
 
     # 6. Master Audio Mix (with optional 3-track VO Auto-Ducking)
